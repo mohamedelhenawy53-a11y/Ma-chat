@@ -1,0 +1,1 @@
+{"rules":{"rooms":{"$room":{".read":"$room.length === 64","$msg":{".write":"$room.length === 64 && !data.exists()",".validate":"newData.hasChildren(['i','c']) && newData.child('c').val().length < 20000"}}}}}
