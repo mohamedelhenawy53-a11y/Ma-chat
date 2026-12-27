@@ -1,0 +1,53 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>زوزة حبيبة محمد</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="زوزة حبيبة محمد"><meta name="theme-color" content="#10243f">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:16px/1.6 -apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif;color:#fff;background:radial-gradient(circle at 15% 10%,#2b7a9e,transparent 55%),radial-gradient(circle at 90% 85%,#6a3f8f,transparent 55%),#10243f}
+.g{background:#ffffff1a;border:1px solid #ffffff38;box-shadow:inset 0 1px #ffffff40,0 8px 30px #0003;backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);border-radius:26px}
+[hidden]{display:none!important}
+#setup{max-width:420px;margin:auto;position:relative;top:50%;transform:translateY(-50%);width:calc(100% - 32px);padding:24px;display:grid;gap:12px}
+h1{font-size:44px;text-align:center;direction:ltr}
+input,textarea,button{font:inherit;color:#fff;border:1px solid #ffffff38;background:#ffffff14;border-radius:18px;padding:11px 14px;min-width:0}
+::placeholder{color:#ffffffa0}
+button{background:#1583ff;border:0;font-weight:600}
+#err{color:#ffd2d2;text-align:center}
+#chat{height:100%;max-width:700px;margin:auto;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 10px calc(env(safe-area-inset-bottom) + 8px);gap:8px}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 16px}
+header b{font-size:22px}header button{background:#ffffff1f;padding:4px 12px;font-size:13px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px}
+.m{max-width:80%;padding:8px 14px;border-radius:20px;background:#ffffff24;align-self:flex-end;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.m.me{align-self:flex-start;background:#1583ff}
+.m small{display:block;font-size:11px;opacity:.7}
+#older{align-self:center;background:#ffffff1f;font-size:13px;flex:none}
+form{display:flex;gap:8px;padding:8px;align-items:flex-end}
+textarea{flex:1;resize:none;max-height:120px}
+.m img{display:block;max-width:100%;border-radius:14px}
+.m audio{display:block;width:230px;max-width:100%}
+form{flex-wrap:wrap}
+form .ic{background:#ffffff1f;padding:11px 12px}
+form .rec{background:#e5484d}
+#emo{display:flex;flex-wrap:wrap;gap:4px;width:100%;justify-content:center}
+#emo button{background:none;font-size:24px;padding:2px 6px}
+</style></head><body>
+<div id="setup" class="g">
+<h1 style="font-size:30px;direction:rtl">زوزة حبيبة محمد ❤️</h1>
+<input id="name" placeholder="اسمك">
+<input id="db" dir="ltr" placeholder="رابط قاعدة البيانات https://...">
+<input id="code" type="password" placeholder="الكود السري (12 حرف على الأقل)">
+<button id="go">ادخل الشات</button>
+<button id="share" style="background:#ffffff1f">ابعت الدعوة للطرف التاني</button>
+<p id="err"></p>
+</div>
+<div id="chat" hidden>
+<header class="g"><b style="font-size:16px">زوزة ❤️</b><span id="state">جاري الاتصال</span><button id="out">خروج</button></header>
+<div id="log"><button id="older">رسائل أقدم</button></div>
+<form class="g" id="f"><div id="emo" hidden></div>
+<button type="button" class="ic" id="eb" aria-label="إيموجي">😊</button>
+<label class="ic" aria-label="صورة" style="padding:11px 6px;cursor:pointer">📷<input id="pic" type="file" accept="image/*" hidden></label>
+<button type="button" class="ic" id="mic" aria-label="تسجيل صوت">🎤</button>
+<textarea id="t" rows="1" placeholder="رسالة"></textarea><button>إرسال</button></form>
+</div>
+<script src="app.js"></script></body></html>
