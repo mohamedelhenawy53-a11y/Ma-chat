@@ -3,7 +3,7 @@ const store={get(k){try{return localStorage.getItem(k)||''}catch{return''}},set(
 let url,key,me,es,first;const seen=new Set();
 const hash=new URLSearchParams(location.hash.slice(1));
 $('name').value=store.get('name');$('db').value=hash.get('db')||store.get('db');
-const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+const b64=a=>{const u=new Uint8Array(a);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 const unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 $('share').onclick=async()=>{
   const link=location.origin+location.pathname+'#db='+encodeURIComponent($('db').value.trim());
@@ -21,7 +21,7 @@ $('go').onclick=async()=>{
   $('setup').hidden=true;$('chat').hidden=false;connect();
 };
 function connect(){
-  es=new EventSource(url+'.json?orderBy="$key"&limitToLast=200');
+  es=new EventSource(url+'.json?orderBy="$key"&limitToLast=60');
   es.onopen=()=>$('state').textContent='متصل';
   es.onerror=()=>$('state').textContent='بيحاول يتصل';
   es.addEventListener('put',e=>{const{path,data}=JSON.parse(e.data);if(!data)return;
@@ -34,7 +34,10 @@ function addAll(data,scroll){queue=queue.then(async()=>{
     if(seen.has(id))continue;let m;
     try{const{i,c}=data[id];m=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(i)},key,unb(c))))}catch{continue}
     seen.add(id);if(!first||id<first)first=id;
-    const d=document.createElement('div');d.className='m'+(m.n===me?' me':'');d.id='k'+id;d.textContent=m.t;
+    const d=document.createElement('div');d.className='m'+(m.n===me?' me':'');d.id='k'+id;if(m.k==='img'&&m.d.startsWith('data:image/')){const x=new Image();x.src=m.d;x.onload=()=>{if(scroll)$('log').scrollTop=$('log').scrollHeight};d.append(x)}
+    else if(m.k==='aud'&&m.d.startsWith('data:audio/')){const x=document.createElement('audio');x.controls=true;x.src=m.d;d.append(x)}
+    else d.textContent=m.t;
+    if(m.n!==me&&Date.now()-m.at<15000)beep();
     const s=document.createElement('small');s.textContent=m.n+'، '+new Date(m.at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'});d.append(s);
     const after=[...$('log').querySelectorAll('.m')].find(x=>x.id>d.id);$('log').insertBefore(d,after||null);
   }
@@ -42,14 +45,37 @@ function addAll(data,scroll){queue=queue.then(async()=>{
 })}
 $('older').onclick=async()=>{
   if(!first)return;
-  try{const r=await fetch(`${url}.json?orderBy="$key"&endAt="${first}"&limitToLast=201`);if(!r.ok)throw 0;
+  try{const r=await fetch(`${url}.json?orderBy="$key"&endAt="${first}"&limitToLast=61`);if(!r.ok)throw 0;
   const data=await r.json()||{};if(Object.keys(data).length<2)$('older').textContent='دي بداية المحادثة';else addAll(data,false)}catch{$('state').textContent='تعذر التحميل'}
 };
-$('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;
+async function send(body){
   const iv=crypto.getRandomValues(new Uint8Array(12));
-  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({n:me,t,at:Date.now()})));
-  $('t').value='';
-  try{const r=await fetch(url+'.json',{method:'POST',body:JSON.stringify({i:b64(iv),c:b64(c)})});if(!r.ok)throw 0}catch{$('t').value=t;$('state').textContent='الرسالة ما اتبعتتش'}
+  const c=b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({n:me,at:Date.now(),...body}))));
+  if(c.length>1400000){$('state').textContent='الملف كبير قوي';return false}
+  try{const r=await fetch(url+'.json',{method:'POST',body:JSON.stringify({i:b64(iv),c})});if(!r.ok)throw 0;$('state').textContent='متصل';return true}
+  catch{$('state').textContent='ما اتبعتتش، راجع النت والقواعد';return false}
+}
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';$('emo').hidden=true;if(!await send({t}))$('t').value=t};
+for(const x of '😀 😂 🥰 😍 😘 😊 😉 😎 🤔 😢 😭 😡 😴 🙏 👍 👎 👏 💪 🔥 🎉 ❤️ 💔 🌹 ✨'.split(' ')){
+  const q=document.createElement('button');q.type='button';q.textContent=x;q.onclick=()=>$('t').value+=x;$('emo').append(q)}
+$('eb').onclick=()=>$('emo').hidden=!$('emo').hidden;
+$('pic').onchange=async()=>{const f=$('pic').files[0];$('pic').value='';if(!f)return;
+  try{$('state').textContent='بيبعت الصورة...';const im=await createImageBitmap(f),k=Math.min(1,1100/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+  cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+  await send({k:'img',d:cv.toDataURL('image/jpeg',0.7)})}catch{$('state').textContent='الصورة ما اتفتحتش'}};
+let rec,timer;
+$('mic').onclick=async()=>{
+  if(rec){rec.stop();return}
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];
+    rec=new MediaRecorder(st,{audioBitsPerSecond:24000});
+    rec.ondataavailable=e=>parts.push(e.data);
+    rec.onstop=()=>{clearTimeout(timer);st.getTracks().forEach(x=>x.stop());$('mic').className='ic';$('mic').textContent='🎤';
+      const fr=new FileReader();fr.onload=()=>send({k:'aud',d:fr.result});fr.readAsDataURL(new Blob(parts,{type:rec.mimeType}));rec=null};
+    rec.start();$('mic').className='ic rec';$('mic').textContent='⏹';$('state').textContent='بيسجل... دوس تاني للإرسال';
+    timer=setTimeout(()=>rec&&rec.stop(),60000);
+  }catch{rec=null;$('state').textContent='اسمح للمايك من إعدادات المتصفح'}
 };
+let ac;addEventListener('click',()=>{ac=ac||new AudioContext();ac.resume()});
+function beep(){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}
 $('out').onclick=()=>{es.close();location.reload()};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');

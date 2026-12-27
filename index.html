@@ -24,6 +24,13 @@ header b{font-size:22px}header button{background:#ffffff1f;padding:4px 12px;font
 #older{align-self:center;background:#ffffff1f;font-size:13px;flex:none}
 form{display:flex;gap:8px;padding:8px;align-items:flex-end}
 textarea{flex:1;resize:none;max-height:120px}
+.m img{display:block;max-width:100%;border-radius:14px}
+.m audio{display:block;width:230px;max-width:100%}
+form{flex-wrap:wrap}
+form .ic{background:#ffffff1f;padding:11px 12px}
+form .rec{background:#e5484d}
+#emo{display:flex;flex-wrap:wrap;gap:4px;width:100%;justify-content:center}
+#emo button{background:none;font-size:24px;padding:2px 6px}
 </style></head><body>
 <div id="setup" class="g">
 <h1>MA</h1>
@@ -37,6 +44,10 @@ textarea{flex:1;resize:none;max-height:120px}
 <div id="chat" hidden>
 <header class="g"><b>MA</b><span id="state">جاري الاتصال</span><button id="out">خروج</button></header>
 <div id="log"><button id="older">رسائل أقدم</button></div>
-<form class="g" id="f"><textarea id="t" rows="1" placeholder="رسالة"></textarea><button>إرسال</button></form>
+<form class="g" id="f"><div id="emo" hidden></div>
+<button type="button" class="ic" id="eb" aria-label="إيموجي">😊</button>
+<label class="ic" aria-label="صورة" style="padding:11px 6px;cursor:pointer">📷<input id="pic" type="file" accept="image/*" hidden></label>
+<button type="button" class="ic" id="mic" aria-label="تسجيل صوت">🎤</button>
+<textarea id="t" rows="1" placeholder="رسالة"></textarea><button>إرسال</button></form>
 </div>
 <script src="app.js"></script></body></html>
