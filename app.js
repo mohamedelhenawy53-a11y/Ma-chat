@@ -37,7 +37,7 @@ function addAll(data,scroll){queue=queue.then(async()=>{
     const d=document.createElement('div');d.className='m'+(m.n===me?' me':'');d.id='k'+id;if(m.k==='img'&&m.d.startsWith('data:image/')){const x=new Image();x.src=m.d;x.onload=()=>{if(scroll)$('log').scrollTop=$('log').scrollHeight};d.append(x)}
     else if(m.k==='aud'&&m.d.startsWith('data:audio/')){const x=document.createElement('audio');x.controls=true;x.src=m.d;d.append(x)}
     else d.textContent=m.t;
-    if(m.n!==me&&Date.now()-m.at<15000)beep();
+    if(m.n!==me&&Date.now()-m.at<60000){beep();notify()}
     const s=document.createElement('small');s.textContent=m.n+'، '+new Date(m.at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'});d.append(s);
     const after=[...$('log').querySelectorAll('.m')].find(x=>x.id>d.id);$('log').insertBefore(d,after||null);
   }
@@ -79,3 +79,17 @@ let ac;addEventListener('click',()=>{ac=ac||new AudioContext();ac.resume()});
 function beep(){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}
 $('out').onclick=()=>{es.close();location.reload()};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+function setBg(d){document.body.style.background=d?`linear-gradient(#0006,#0006),url("${d}") center/cover fixed #10243f`:''}
+setBg(store.get('bg'));
+const bar=document.querySelector('header'),lab=document.createElement('label'),inp=document.createElement('input'),del=document.createElement('button');
+lab.textContent='🖼️';lab.style.cursor='pointer';lab.setAttribute('aria-label','تغيير الخلفية');inp.type='file';inp.accept='image/*';inp.hidden=true;lab.append(inp);
+del.type='button';del.textContent='↺';del.setAttribute('aria-label','الخلفية الأصلية');
+bar.insertBefore(lab,$('out'));bar.insertBefore(del,$('out'));
+del.onclick=()=>{store.set('bg','');setBg('')};
+inp.onchange=async()=>{const f=inp.files[0];inp.value='';if(!f)return;
+  try{const im=await createImageBitmap(f),k=Math.min(1,1400/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+  cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+  const d=cv.toDataURL('image/jpeg',0.75);setBg(d);store.set('bg',d)}catch{$('state').textContent='الصورة ما اتفتحتش'}};
+function notify(){if(!document.hidden||!('Notification'in window)||Notification.permission!=='granted')return;
+  navigator.serviceWorker.ready.then(r=>r.showNotification('زوزة ❤️',{body:'رسالة جديدة',icon:'icon-192.png',tag:'ma',renotify:true,vibrate:[200,100,200]}))}
+$('go').addEventListener('click',()=>{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission()});
