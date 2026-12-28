@@ -34,12 +34,15 @@ function addAll(data,scroll){queue=queue.then(async()=>{
     if(seen.has(id))continue;let m;
     try{const{i,c}=data[id];m=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(i)},key,unb(c))))}catch{continue}
     seen.add(id);if(!first||id<first)first=id;
+    if(event(m))continue;
     const d=document.createElement('div');d.className='m'+(m.n===me?' me':'');d.id='k'+id;if(m.k==='img'&&m.d.startsWith('data:image/')){const x=new Image();x.src=m.d;x.onload=()=>{if(scroll)$('log').scrollTop=$('log').scrollHeight};d.append(x)}
     else if(m.k==='aud'&&m.d.startsWith('data:audio/')){const x=document.createElement('audio');x.controls=true;x.src=m.d;d.append(x)}
     else d.textContent=m.k==='miss'?'وحشتني ❤️':m.t;
     if(m.k==='miss'&&m.n!==me&&Date.now()-m.at<60000)hearts();
     if(m.n!==me&&Date.now()-m.at<60000){beep();notify()}
     const s=document.createElement('small');s.textContent=m.n+'، '+new Date(m.at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'});d.append(s);
+    if(m.r){const q=document.createElement('small');q.textContent='↩ '+m.r;q.style.cssText='border-inline-start:3px solid #fff8;padding-inline-start:6px';d.prepend(q)}
+    mark(d,id);tap(d,id,m);
     const after=[...$('log').querySelectorAll('.m')].find(x=>x.id>d.id);$('log').insertBefore(d,after||null);
   }
   if(scroll)$('log').scrollTop=$('log').scrollHeight;
@@ -56,7 +59,7 @@ async function send(body){
   try{const r=await fetch(url+'.json',{method:'POST',body:JSON.stringify({i:b64(iv),c})});if(!r.ok)throw 0;$('state').textContent='متصل';return true}
   catch{$('state').textContent='ما اتبعتتش، راجع النت والقواعد';return false}
 }
-$('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';$('emo').hidden=true;if(!await send({t}))$('t').value=t};
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';$('emo').hidden=true;if(!await send({t,r:reply}))$('t').value=t;else setReply('')};
 for(const x of '😀 😂 🥰 😍 😘 😊 😉 😎 🤔 😢 😭 😡 😴 🙏 👍 👎 👏 💪 🔥 🎉 ❤️ 💔 🌹 ✨'.split(' ')){
   const q=document.createElement('button');q.type='button';q.textContent=x;q.onclick=()=>$('t').value+=x;$('emo').append(q)}
 $('eb').onclick=()=>$('emo').hidden=!$('emo').hidden;
@@ -109,3 +112,43 @@ function count(){const v=store.get('since');dt.value=v;
   txt.textContent=v?`مع بعض من ${Math.max(0,Math.floor((Date.now()-new Date(v+'T00:00'))/864e5))} يوم 💞`:'دوس واختار تاريخ بدايتكم 📅'}
 dt.onclick=()=>{try{dt.showPicker()}catch{}};
 dt.onchange=()=>{store.set('since',dt.value);count()};count();
+let reply='';const gone=new Set(),liked=new Set();
+const load=()=>{try{return JSON.parse(store.get('wishes'))||{}}catch{return{}}};
+function el(tag,text,css,fn){const e=document.createElement(tag);e.textContent=text;e.style.cssText=css||'';if(fn){e.type='button';e.onclick=fn}return e}
+function mark(d,id){if(gone.has(id))d.hidden=true;if(liked.has(id)&&!d.querySelector('.h'))d.append(Object.assign(el('span','❤️'),{className:'h'}))}
+function event(m){
+  if(m.k==='del'||m.k==='like'){(m.k==='del'?gone:liked).add(m.ref);const d=$('k'+m.ref);if(d)mark(d,m.ref)}
+  else if(m.k==='mood'){if(m.n!==me&&m.at>moodAt){moodAt=m.at;moodLine.textContent=`مزاج ${m.n}: ${m.e}`}}
+  else if(m.k==='wish'){const w=load(),o=w[m.w]||{};if(m.t)o.t=m.t;if('done'in m&&m.at>(o.at||0)){o.done=m.done;o.at=m.at}w[m.w]=o;store.set('wishes',JSON.stringify(w));if(!panel.hidden&&panel.dataset.v==='wish')wishes()}
+  else return false;
+  return true;
+}
+const bar2=el('div','','flex:none;display:flex;gap:6px;justify-content:center;flex-wrap:wrap'),moodLine=el('div','','flex:none;text-align:center;font-size:14px');let moodAt=0;
+$('chat').insertBefore(bar2,$('log'));$('chat').insertBefore(moodLine,$('log'));
+const panel=el('div','','position:fixed;inset:0;z-index:20;background:#10243ff5;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 16px;text-align:center');panel.hidden=true;document.body.append(panel);
+function open_(v,title){panel.dataset.v=v;panel.hidden=false;panel.replaceChildren(el('button','إغلاق ✕','',()=>panel.hidden=true),el('h3',title,'margin:10px'))}
+bar2.append(
+ el('button','مزاجي 🙂','',()=>{open_('mood','مزاجك إيه النهارده؟');for(const e of ['😄 مبسوط','🥰 مشتاق','😴 تعبان','😐 زهقان','😔 زعلان','🫂 محتاج أتكلم'])panel.append(el('button',e,'margin:6px',()=>{send({k:'mood',e});panel.hidden=true}))}),
+ el('button','الألبوم 📸','',()=>{open_('album','ذكرياتنا');const im=[...$('log').querySelectorAll('.m:not([hidden]) img')];if(!im.length)panel.append(el('p','لسه مفيش صور'));for(const x of im){const c=x.cloneNode();c.style.cssText='width:31%;aspect-ratio:1;object-fit:cover;margin:1%;border-radius:10px';c.onclick=()=>c.style.width=c.style.width==='31%'?'100%':'31%';panel.append(c)}}),
+ el('button','أمنياتنا 📝','',()=>wishes()),
+ el('button','قفل 🔒','',setPin));
+function wishes(){open_('wish','قايمة أمنياتنا');
+  panel.append(el('button','+ أمنية جديدة','margin-bottom:10px',()=>{const t=(prompt('نفسكم في إيه؟')||'').trim();if(t)send({k:'wish',w:Date.now()+me,t})}));
+  for(const [w,o] of Object.entries(load()))if(o.t)panel.append(el('button',(o.done?'✅ ':'⬜ ')+o.t,'display:block;width:100%;margin:6px 0;background:#ffffff1f',()=>send({k:'wish',w,done:!o.done})))}
+const quote=el('button','','display:none;width:100%;background:#ffffff1f;font-size:13px',()=>setReply(''));$('f').prepend(quote);
+function setReply(t){reply=t;quote.textContent='↩ '+t+' ✕';quote.style.display=t?'block':'none'}
+let menu,timer2,last='';
+function tap(d,id,m){d.addEventListener('click',e=>{
+  if(e.target.closest('audio,button'))return;menu&&menu.remove();
+  if(last===id){clearTimeout(timer2);last='';send({k:'like',ref:id});return}
+  last=id;timer2=setTimeout(()=>{last='';menu=el('div','','display:flex;gap:6px;margin-top:4px');
+    menu.append(el('button','رد','',()=>{setReply((m.t||(m.k==='img'?'📷 صورة':m.k==='aud'?'🎤 رسالة صوتية':'وحشتني ❤️')).slice(0,60));menu.remove();$('t').focus()}),el('button','❤️','',()=>{send({k:'like',ref:id});menu.remove()}));
+    if(m.n===me)menu.append(el('button','مسح','background:#e5484d',()=>send({k:'del',ref:id})));
+    d.append(menu)},300)})}
+const pinHash=async t=>b64(await crypto.subtle.digest('SHA-256',enc.encode('MA-pin'+t)));
+async function setPin(){const p=prompt('اكتب رقم سري من 4 أرقام أو أكتر (سيبه فاضي لإلغاء القفل)');if(p===null)return;
+  if(p&&!/^\d{4,}$/.test(p))return alert('لازم 4 أرقام على الأقل');store.set('pin',p?await pinHash(p):'');alert(p?'القفل اتفعل':'القفل اتلغى')}
+const lock=el('div','','position:fixed;inset:0;z-index:30;background:#10243f;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center');
+const pin=el('input','');pin.type='password';pin.inputMode='numeric';pin.placeholder='الرقم السري';
+lock.append(pin,el('button','فتح','',async()=>{if(await pinHash(pin.value)===store.get('pin'))lock.style.display='none';pin.value=''}),el('button','نسيت الرقم','background:#ffffff1f',()=>{store.set('pin','');location.reload()}));document.body.append(lock);
+let away=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(store.get('pin')&&!$('chat').hidden&&Date.now()-away>30000)lock.style.display='flex'});
