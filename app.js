@@ -118,12 +118,12 @@ function el(tag,text,css,fn){const e=document.createElement(tag);e.textContent=t
 function mark(d,id){if(gone.has(id))d.hidden=true;if(liked.has(id)&&!d.querySelector('.h'))d.append(Object.assign(el('span','❤️'),{className:'h'}))}
 function event(m){
   if(m.k==='del'||m.k==='like'){(m.k==='del'?gone:liked).add(m.ref);const d=$('k'+m.ref);if(d)mark(d,m.ref)}
-  else if(m.k==='mood'){if(m.n!==me&&m.at>moodAt){moodAt=m.at;moodLine.textContent=`مزاج ${m.n}: ${m.e}`}}
+  else if(m.k==='mood'){if(!moods[m.n]||m.at>moods[m.n].at){moods[m.n]=m;moodLine.textContent=Object.values(moods).map(x=>`${x.n===me?'مزاجك':'مزاج '+x.n}: ${x.e}`).join(' | ')}}
   else if(m.k==='wish'){const w=load(),o=w[m.w]||{};if(m.t)o.t=m.t;if('done'in m&&m.at>(o.at||0)){o.done=m.done;o.at=m.at}w[m.w]=o;store.set('wishes',JSON.stringify(w));if(!panel.hidden&&panel.dataset.v==='wish')wishes()}
   else return false;
   return true;
 }
-const bar2=el('div','','flex:none;display:flex;gap:6px;justify-content:center;flex-wrap:wrap'),moodLine=el('div','','flex:none;text-align:center;font-size:14px');let moodAt=0;
+const bar2=el('div','','flex:none;display:flex;gap:6px;justify-content:center;flex-wrap:wrap'),moodLine=el('div','','flex:none;text-align:center;font-size:14px');const moods={};
 $('chat').insertBefore(bar2,$('log'));$('chat').insertBefore(moodLine,$('log'));
 const panel=el('div','','position:fixed;inset:0;z-index:20;background:#10243ff5;overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 16px;text-align:center');panel.hidden=true;document.body.append(panel);
 function open_(v,title){panel.dataset.v=v;panel.hidden=false;panel.replaceChildren(el('button','إغلاق ✕','',()=>panel.hidden=true),el('h3',title,'margin:10px'))}
