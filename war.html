@@ -1,0 +1,52 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>حرب الخمسة</title>
+<style>*{margin:0;box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}body{background:#141a14;color:#fff;font:16px sans-serif;height:100dvh;overflow:hidden;text-align:center}
+#in{max-width:340px;margin:18vh auto;display:grid;gap:12px;padding:12px}input,button{font:inherit;padding:12px;border-radius:12px;border:0}button{background:#e5484d;color:#fff}
+canvas{display:block;margin:auto;background:#2f4a2f}#hud{padding:6px;min-height:52px;font-size:14px}
+#fire{position:fixed;bottom:30px;right:24px;width:90px;height:90px;border-radius:50%;font-size:34px}</style></head><body>
+<div id="in"><h1>⚔️ حرب الخمسة</h1><input id="n" placeholder="اسمك" maxlength="10"><input id="r" placeholder="كود الأوضة (مثلا 1234)" maxlength="12"><button id="go">ادخل المعركة</button><p id="e"></p></div>
+<div id="g" hidden><div id="hud"></div><canvas id="c"></canvas><button id="fire">🔥</button></div>
+<script>
+const DB='https://ma-chat-b46c1-default-rtdb.europe-west1.firebasedatabase.app',W=600,H=800,$=i=>document.getElementById(i);
+const COL=['#4aa3ff','#ff5c5c','#ffd43b','#b77bff','#3ddc97'],WALL=[[100,180,160,30],[340,180,160,30],[285,330,30,140],[100,590,160,30],[340,590,160,30]];
+const id=Math.random().toString(36).slice(2,9),P={},B=[];let url,me,joy,busy,win='',winT=0;
+const hit=(x,y,r)=>WALL.some(([a,b,w,h])=>x>a-r&&x<a+w+r&&y>b-r&&y<b+h+r);
+function spawn(){do{me.x=30+Math.random()*540;me.y=30+Math.random()*740}while(hit(me.x,me.y,20));me.hp=100}
+function got(k,v){if(k===id)return;if(!v){delete P[k];return}const o=P[k];
+ if(o&&v.s!==o.s)B.push({x:v.sx,y:v.sy,a:v.a,o:k,l:70});P[k]={...v,at:o?Date.now():(v.t>Date.now()-15000?Date.now():0)}}
+const live=()=>Object.entries(P).filter(([,p])=>Date.now()-p.at<6000);
+$('go').onclick=async()=>{const n=$('n').value.trim(),r=$('r').value.trim();
+ if(!n||!/^\w{3,12}$/.test(r)){$('e').textContent='اكتب اسمك وكود من 3 حروف أو أرقام إنجليزي';return}
+ url=`${DB}/game/${r}`;
+ try{const q=await fetch(url+'.json');if(!q.ok)throw 0;const all=await q.json()||{};
+  const on=Object.values(all).filter(p=>p.t>Date.now()-15000);if(on.length>=5){$('e').textContent='الأوضة كاملة (5)';return}
+  const used=on.map(p=>p.c);me={n,c:[0,1,2,3,4].find(i=>!used.includes(i))??0,s:0,a:-1.57,sx:0,sy:0,by:{}};spawn()}
+ catch{$('e').textContent='مش قادر أتصل، راجع القواعد والنت';return}
+ $('in').hidden=true;$('g').hidden=false;const es=new EventSource(url+'.json');
+ es.addEventListener('put',e=>{const{path,data}=JSON.parse(e.data);if(path==='/')for(const k in data||{})got(k,data[k]);else got(path.split('/')[1],data)});
+ setInterval(send,120);setInterval(step,33)};
+async function send(){if(busy||document.hidden)return;busy=1;try{await fetch(`${url}/${id}.json`,{method:'PUT',body:JSON.stringify({...me,t:{'.sv':'timestamp'}})})}catch{}busy=0}
+const cv=$('c'),x=cv.getContext('2d');
+cv.onpointerdown=e=>{joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(joy&&e.pointerId===joy.id){const dx=e.clientX-joy.x,dy=e.clientY-joy.y,l=Math.max(40,Math.hypot(dx,dy));joy.dx=dx/l;joy.dy=dy/l;if(Math.hypot(dx,dy)>8)me.a=Math.atan2(dy,dx)}};
+cv.onpointerup=cv.onpointercancel=e=>{if(joy&&e.pointerId===joy.id)joy=null};
+let last=0;$('fire').onpointerdown=()=>{if(Date.now()-last<450)return;last=Date.now();
+ let best=350;for(const[,p]of live()){const d=Math.hypot(p.x-me.x,p.y-me.y);if(d<best){best=d;me.a=Math.atan2(p.y-me.y,p.x-me.x)}}
+ me.s++;me.sx=me.x;me.sy=me.y;B.push({x:me.x,y:me.y,a:me.a,o:id,l:70});send()};
+function step(){
+ if(joy){const nx=Math.min(585,Math.max(15,me.x+joy.dx*5)),ny=Math.min(785,Math.max(15,me.y+joy.dy*5));if(!hit(nx,me.y,15))me.x=nx;if(!hit(me.x,ny,15))me.y=ny}
+ for(let i=B.length;i--;){const b=B[i];b.x+=Math.cos(b.a)*11;b.y+=Math.sin(b.a)*11;let dead=--b.l<0||hit(b.x,b.y,3);
+  if(!dead&&b.o!==id&&Math.hypot(b.x-me.x,b.y-me.y)<19){dead=1;me.hp-=20;navigator.vibrate&&navigator.vibrate(60);if(me.hp<=0){me.by[b.o]=(me.by[b.o]||0)+1;spawn();send()}}
+  if(!dead&&b.o===id&&live().some(([,p])=>Math.hypot(b.x-p.x,b.y-p.y)<19))dead=1;
+  if(dead)B.splice(i,1)}
+ draw()}
+function draw(){const k=Math.min(innerWidth/W,(innerHeight-52)/H);if(cv.width!==W){cv.width=W;cv.height=H}cv.style.width=W*k+'px';cv.style.height=H*k+'px';
+ x.clearRect(0,0,W,H);x.fillStyle='#8a7a5a';for(const w of WALL)x.fillRect(...w);
+ const all=[[id,me],...live()];x.textAlign='center';x.font='18px sans-serif';
+ for(const[,p]of all){x.fillStyle=COL[p.c];x.beginPath();x.arc(p.x,p.y,15,0,7);x.fill();x.strokeStyle='#222';x.lineWidth=7;x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x+Math.cos(p.a)*24,p.y+Math.sin(p.a)*24);x.stroke();
+  x.fillStyle='#fff';x.fillText(p.n,p.x,p.y-30);x.fillStyle='#3ddc97';x.fillRect(p.x-20,p.y-25,p.hp*.4,5)}
+ x.fillStyle='#fff';for(const b of B){x.beginPath();x.arc(b.x,b.y,4,0,7);x.fill()}
+ const sc=all.map(([k,p])=>[p,all.reduce((t,[,q])=>t+((q.by||{})[k]||0),0)]).sort((a,b)=>b[1]-a[1]);
+ $('hud').textContent=`(${all.length}/5) `+sc.map(([p,s])=>`${p.n}: ${s}`).join(' | ');
+ if(!win&&sc[0][1]>=10){win=sc[0][0].n;winT=Date.now()}
+ if(win){x.font='bold 48px sans-serif';x.fillText(`🏆 ${win} كسب!`,W/2,H/2);if(Date.now()-winT>5000){me.by={};spawn();send();if(Date.now()-winT>6500)win=''}}}
+</script></body></html>
