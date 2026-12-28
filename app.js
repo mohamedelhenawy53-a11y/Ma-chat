@@ -152,3 +152,17 @@ const lock=el('div','','position:fixed;inset:0;z-index:30;background:#10243f;dis
 const pin=el('input','');pin.type='password';pin.inputMode='numeric';pin.placeholder='الرقم السري';
 lock.append(pin,el('button','فتح','',async()=>{if(await pinHash(pin.value)===store.get('pin'))lock.style.display='none';pin.value=''}),el('button','نسيت الرقم','background:#ffffff1f',()=>{store.set('pin','');location.reload()}));document.body.append(lock);
 let away=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)away=Date.now();else if(store.get('pin')&&!$('chat').hidden&&Date.now()-away>30000)lock.style.display='flex'});
+const dev=store.get('dev')||Math.random().toString(36).slice(2,10);store.set('dev',dev);
+const online=el('div','','flex:none;text-align:center;font-size:14px');$('chat').insertBefore(online,$('log'));
+async function presence(){
+  if(!url||document.hidden)return;
+  const p=url.replace('/rooms/','/presence/');
+  try{const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(me));
+    const w=await fetch(`${p}/${dev}.json`,{method:'PUT',body:JSON.stringify({i:b64(iv),c:b64(c),t:{'.sv':'timestamp'}})});
+    if(!w.ok){online.textContent='راجع قواعد Firebase';return}
+    const all=await(await fetch(p+'.json')).json(),now=all[dev].t;let last=0,who='';
+    for(const [id,v] of Object.entries(all)){if(id===dev)continue;try{const n=dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(v.i)},key,unb(v.c)));if(n!==me&&v.t>last){last=v.t;who=n}}catch{}}
+    online.textContent=!last?'الطرف التاني لسه ما ظهرش':now-last<45000?`${who}: متصل دلوقتي 🟢`:`${who}: آخر ظهور ${new Date(last).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})}`;
+  }catch{online.textContent='مفيش نت عندك'}
+}
+setInterval(presence,20000);$('go').addEventListener('click',()=>setTimeout(presence,3000));document.addEventListener('visibilitychange',presence);
