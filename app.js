@@ -37,7 +37,6 @@ function addAll(data,scroll){queue=queue.then(async()=>{
     const d=document.createElement('div');d.className='m'+(m.n===me?' me':'');d.id='k'+id;if(m.k==='img'&&m.d.startsWith('data:image/')){const x=new Image();x.src=m.d;x.onload=()=>{if(scroll)$('log').scrollTop=$('log').scrollHeight};d.append(x)}
     else if(m.k==='aud'&&m.d.startsWith('data:audio/')){const x=document.createElement('audio');x.controls=true;x.src=m.d;d.append(x)}
     else d.textContent=m.k==='miss'?'وحشتني ❤️':m.t;
-    if(m.k==='choose'){d.textContent='اختاري: سؤال محرج ولا رومانسي؟';if(m.n!==me)for(const [c,l] of [['shy','محرج 🙈'],['love','رومانسي 🌹']]){const q=document.createElement('button');q.type='button';q.textContent=l;q.style.cssText='margin:4px;padding:4px 14px';q.onclick=()=>ask(c);d.append(document.createElement('wbr'),q)}}
     if(m.k==='miss'&&m.n!==me&&Date.now()-m.at<60000)hearts();
     if(m.n!==me&&Date.now()-m.at<60000){beep();notify()}
     const s=document.createElement('small');s.textContent=m.n+'، '+new Date(m.at).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'});d.append(s);
@@ -110,20 +109,3 @@ function count(){const v=store.get('since');dt.value=v;
   txt.textContent=v?`مع بعض من ${Math.max(0,Math.floor((Date.now()-new Date(v+'T00:00'))/864e5))} يوم 💞`:'دوس واختار تاريخ بدايتكم 📅'}
 dt.onclick=()=>{try{dt.showPicker()}catch{}};
 dt.onchange=()=>{store.set('since',dt.value);count()};count();
-const Q={shy:['إيه أكتر موقف اتكسفتي فيه قدامي؟','إيه أغرب حاجة بتعمليها وانتي لوحدك؟','كنتي فاكرة عني إيه أول مرة وطلع غلط؟','آخر مرة عيطتي على حاجة تافهة كانت إمتى؟','بتفتحي صورتي كام مرة في اليوم؟','إيه الحاجة اللي عملتيها ومقلتليش عليها؟','قلدي طريقتي في الكلام بفويس 🎤','إيه أكتر حاجة بتغيري منها؟'],
-love:['أول مرة حسيتي إنك بتحبيني كانت إمتى؟','إيه أكتر حاجة بتحبيها فيا؟','نفسك نسافر فين سوا؟','إيه الأغنية اللي بتفكرك بيا؟','أحلى يوم لينا بالنسبالك؟','شايفانا فين بعد خمس سنين؟','إيه الكلمة اللي بتحبي تسمعيها مني؟','ابعتي صورة لحاجة فكرتك بيا النهارده 📷']};
-const ask=c=>send({t:(c==='shy'?'🙈 ':'🌹 ')+Q[c][Math.floor(Math.random()*Q[c].length)]});
-const qb=document.createElement('button');qb.type='button';qb.textContent='أسئلة 💌';qb.style.cssText='flex:none;align-self:center;background:#7b4fd0';
-$('chat').insertBefore(qb,$('log'));qb.onclick=()=>send({k:'choose'});
-const dev=store.get('dev')||Math.random().toString(36).slice(2,10);store.set('dev',dev);
-async function presence(){
-  if(!url||document.hidden)return;
-  const p=url.replace('/rooms/','/presence/');
-  try{const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(me));
-    const w=await fetch(`${p}/${dev}.json`,{method:'PUT',body:JSON.stringify({i:b64(iv),c:b64(c),t:{'.sv':'timestamp'}})});if(!w.ok)return;
-    const all=await(await fetch(p+'.json')).json(),now=all[dev].t;let last=0;
-    for(const [id,v] of Object.entries(all)){if(id===dev)continue;try{const n=dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(v.i)},key,unb(v.c)));if(n!==me)last=Math.max(last,v.t)}catch{}}
-    $('state').textContent=!last?'لسه ما دخلش':now-last<45000?'متصل دلوقتي 🟢':'آخر ظهور '+new Date(last).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'});
-  }catch{$('state').textContent='مفيش نت'}
-}
-setInterval(presence,20000);$('go').addEventListener('click',()=>setTimeout(presence,3000));document.addEventListener('visibilitychange',presence);
