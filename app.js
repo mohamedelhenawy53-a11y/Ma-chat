@@ -1,3 +1,4 @@
+let autoBits=null;
 const $=id=>document.getElementById(id),enc=new TextEncoder(),dec=new TextDecoder();
 const store={get(k){try{return localStorage.getItem(k)||''}catch{return''}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let url,key,me,es,first;const seen=new Set();
@@ -11,10 +12,14 @@ $('share').onclick=async()=>{
 };
 $('go').onclick=async()=>{
   const db=$('db').value.trim().replace(/\/+$/,''),code=$('code').value;me=$('name').value.trim();
+  let bits=autoBits;autoBits=null;
+  if(!bits){
   if(!me||!/^https:\/\/[\w.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(db)||code.length<12){$('err').textContent='اكتب اسمك ورابط Firebase الصحيح وكود 12 حرف على الأقل';return}
   $('err').textContent='لحظة...';
   const base=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits']);
-  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('MA-v1|'+db),iterations:600000,hash:'SHA-256'},base,512));
+  bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('MA-v1|'+db),iterations:600000,hash:'SHA-256'},base,512));
+  }
+  store.set('auto',JSON.stringify({d:new Date().toDateString(),b:b64(bits),db,me}));
   const room=[...bits.slice(0,32)].map(x=>x.toString(16).padStart(2,'0')).join('');
   key=await crypto.subtle.importKey('raw',bits.slice(32),'AES-GCM',false,['encrypt','decrypt']);
   url=`${db}/rooms/${room}`;store.set('name',me);store.set('db',db);
@@ -34,6 +39,7 @@ function addAll(data,scroll){queue=queue.then(async()=>{
     if(seen.has(id))continue;let m;
     try{const{i,c}=data[id];m=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(i)},key,unb(c))))}catch{continue}
     seen.add(id);if(!first||id<first)first=id;
+    if(m.n!==me)store.set('peer',m.n);
     if(event(m))continue;
     const d=document.createElement('div');d.className='m'+(m.n===me?' me':'');d.id='k'+id;if(m.k==='img'&&m.d.startsWith('data:image/')){const x=new Image();x.src=m.d;x.onload=()=>{if(scroll)$('log').scrollTop=$('log').scrollHeight};d.append(x)}
     else if(m.k==='aud'&&m.d.startsWith('data:audio/')){const x=document.createElement('audio');x.controls=true;x.src=m.d;d.append(x)}
@@ -56,7 +62,7 @@ async function send(body){
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const c=b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({n:me,at:Date.now(),...body}))));
   if(c.length>1400000){$('state').textContent='الملف كبير قوي';return false}
-  try{const r=await fetch(url+'.json',{method:'POST',body:JSON.stringify({i:b64(iv),c})});if(!r.ok)throw 0;$('state').textContent='متصل';return true}
+  try{const r=await fetch(url+'.json',{method:'POST',body:JSON.stringify({i:b64(iv),c})});if(!r.ok)throw 0;$('state').textContent='متصل';ping(body.k);return true}
   catch{$('state').textContent='ما اتبعتتش، راجع النت والقواعد';return false}
 }
 $('f').onsubmit=async e=>{e.preventDefault();const t=$('t').value.trim();if(!t)return;$('t').value='';$('emo').hidden=true;if(!await send({t,r:reply}))$('t').value=t;else setReply('')};
@@ -81,7 +87,7 @@ $('mic').onclick=async()=>{
 };
 let ac;addEventListener('click',()=>{ac=ac||new AudioContext();ac.resume()});
 function beep(){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}
-$('out').onclick=()=>{es.close();location.reload()};
+$('out').onclick=()=>{store.set('auto','');es.close();location.reload()};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 function setBg(d){document.body.style.background=d?`linear-gradient(#0006,#0006),url("${d}") center/cover fixed #10243f`:''}
 setBg(store.get('bg'));
@@ -94,9 +100,9 @@ inp.onchange=async()=>{const f=inp.files[0];inp.value='';if(!f)return;
   try{const im=await createImageBitmap(f),k=Math.min(1,1400/Math.max(im.width,im.height)),cv=document.createElement('canvas');
   cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
   const d=cv.toDataURL('image/jpeg',0.75);setBg(d);store.set('bg',d)}catch{$('state').textContent='الصورة ما اتفتحتش'}};
-function notify(){if(!document.hidden||!('Notification'in window)||Notification.permission!=='granted')return;
+function notify(){return;if(!document.hidden||!('Notification'in window)||Notification.permission!=='granted')return;
   navigator.serviceWorker.ready.then(r=>r.showNotification('زوزة ❤️',{body:'رسالة جديدة',icon:'icon-192.png',tag:'ma',renotify:true,vibrate:[200,100,200]}))}
-$('go').addEventListener('click',()=>{if('Notification'in window&&Notification.permission==='default')Notification.requestPermission()});
+$('go').addEventListener('click',()=>{});
 function hearts(){navigator.vibrate&&navigator.vibrate([200,100,200,100,400]);
   for(let i=0;i<25;i++){const h=document.createElement('div');h.textContent='❤️';
   h.style.cssText=`position:fixed;bottom:-40px;left:${Math.random()*90}%;font-size:${20+Math.random()*25}px;pointer-events:none;z-index:9`;
@@ -166,3 +172,12 @@ async function presence(){
   }catch{online.textContent='مفيش نت عندك'}
 }
 setInterval(presence,20000);$('go').addEventListener('click',()=>setTimeout(presence,3000));document.addEventListener('visibilitychange',presence);
+const topic=async name=>'zz'+[...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(url+'|'+name)))].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
+let pinged=0;
+async function ping(k){const p=store.get('peer');if(!p||['del','like','mood','wish'].includes(k)||Date.now()-pinged<20000)return;pinged=Date.now();
+  try{await fetch('https://ntfy.sh/'+await topic(p),{method:'POST',body:k==='miss'?'وحشتني ❤️':'رسالة جديدة 💌'})}catch{}}
+bar2.append(el('button','إشعاراتي 🔔','',async()=>{const t=await topic(me);open_('ntfy','إشعارات والتطبيق مقفول');
+  panel.append(el('p','1. نزّل تطبيق ntfy من المتجر\n2. دوس + والصق الكود ده','white-space:pre-line;margin:10px'),el('p',t,'direction:ltr;user-select:all;word-break:break-all;margin:10px'),
+  el('button','انسخ الكود','',()=>navigator.clipboard.writeText(t)))}));
+try{const a=JSON.parse(store.get('auto'));if(a&&a.d===new Date().toDateString()){autoBits=unb(a.b);$('name').value=a.me;$('db').value=a.db;
+  if(store.get('pin'))lock.style.display='flex';$('go').click()}}catch{}
