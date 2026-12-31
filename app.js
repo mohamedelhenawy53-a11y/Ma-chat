@@ -95,11 +95,11 @@ const bar=document.querySelector('header'),lab=document.createElement('label'),i
 lab.textContent='🖼️';lab.style.cursor='pointer';lab.setAttribute('aria-label','تغيير الخلفية');inp.type='file';inp.accept='image/*';inp.hidden=true;lab.append(inp);
 del.type='button';del.textContent='↺';del.setAttribute('aria-label','الخلفية الأصلية');
 bar.insertBefore(lab,$('out'));bar.insertBefore(del,$('out'));
-del.onclick=()=>{store.set('bg','');setBg('')};
+del.onclick=()=>send({k:'bg',d:''});
 inp.onchange=async()=>{const f=inp.files[0];inp.value='';if(!f)return;
   try{const im=await createImageBitmap(f),k=Math.min(1,1400/Math.max(im.width,im.height)),cv=document.createElement('canvas');
   cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
-  const d=cv.toDataURL('image/jpeg',0.75);setBg(d);store.set('bg',d)}catch{$('state').textContent='الصورة ما اتفتحتش'}};
+  const d=cv.toDataURL('image/jpeg',0.68);$('state').textContent='بيغير الخلفية...';await send({k:'bg',d})}catch{$('state').textContent='الصورة ما اتفتحتش'}};
 function notify(){return;if(!document.hidden||!('Notification'in window)||Notification.permission!=='granted')return;
   navigator.serviceWorker.ready.then(r=>r.showNotification('زوزة ❤️',{body:'رسالة جديدة',icon:'icon-192.png',tag:'ma',renotify:true,vibrate:[200,100,200]}))}
 $('go').addEventListener('click',()=>{});
@@ -126,6 +126,7 @@ function event(m){
   if(m.k==='del'||m.k==='like'){(m.k==='del'?gone:liked).add(m.ref);const d=$('k'+m.ref);if(d)mark(d,m.ref)}
   else if(m.k==='mood'){if(!moods[m.n]||m.at>moods[m.n].at){moods[m.n]=m;moodLine.textContent=Object.values(moods).map(x=>`${x.n===me?'مزاجك':'مزاج '+x.n}: ${x.e}`).join(' | ')}}
   else if(m.k==='wish'){const w=load(),o=w[m.w]||{};if(m.t)o.t=m.t;if('done'in m&&m.at>(o.at||0)){o.done=m.done;o.at=m.at}w[m.w]=o;store.set('wishes',JSON.stringify(w));if(!panel.hidden&&panel.dataset.v==='wish')wishes()}
+  else if(m.k==='bg'){if(m.at>(+store.get('bgAt')||0)&&(!m.d||m.d.startsWith('data:image/jpeg;base64,'))){store.set('bgAt',m.at);store.set('bg',m.d);setBg(m.d)}}
   else return false;
   return true;
 }
@@ -163,21 +164,48 @@ const online=el('div','','flex:none;text-align:center;font-size:14px');$('chat')
 async function presence(){
   if(!url||document.hidden)return;
   const p=url.replace('/rooms/','/presence/');
-  try{const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(me));
+  try{const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify({n:me,r:myRead()})));
     const w=await fetch(`${p}/${dev}.json`,{method:'PUT',body:JSON.stringify({i:b64(iv),c:b64(c),t:{'.sv':'timestamp'}})});
     if(!w.ok){online.textContent='راجع قواعد Firebase';return}
     const all=await(await fetch(p+'.json')).json(),now=all[dev].t;let last=0,who='';
-    for(const [id,v] of Object.entries(all)){if(id===dev)continue;try{const n=dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(v.i)},key,unb(v.c)));if(n!==me&&v.t>last){last=v.t;who=n}}catch{}}
+    for(const [id,v] of Object.entries(all)){if(id===dev)continue;try{const o=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(v.i)},key,unb(v.c))));if(o.n!==me){if(o.r>peerRead()){store.set('read'+url,o.r);ticks()}if(v.t>last){last=v.t;who=o.n}}}catch{}}
     online.textContent=!last?'الطرف التاني لسه ما ظهرش':now-last<45000?`${who}: متصل دلوقتي 🟢`:`${who}: آخر ظهور ${new Date(last).toLocaleString('ar-EG',{dateStyle:'short',timeStyle:'short'})}`;
   }catch{online.textContent='مفيش نت عندك'}
 }
 setInterval(presence,20000);$('go').addEventListener('click',()=>setTimeout(presence,3000));document.addEventListener('visibilitychange',presence);
 const topic=async name=>'zz'+[...new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(url+'|'+name)))].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
 let pinged=0;
-async function ping(k){const p=store.get('peer');if(!p||['del','like','mood','wish'].includes(k)||Date.now()-pinged<20000)return;pinged=Date.now();
+async function ping(k){const p=store.get('peer');if(!p||['del','like','mood','wish','bg'].includes(k)||Date.now()-pinged<20000)return;pinged=Date.now();
   try{await fetch('https://ntfy.sh/'+await topic(p),{method:'POST',body:k==='miss'?'وحشتني ❤️':'رسالة جديدة 💌'})}catch{}}
 bar2.append(el('button','إشعاراتي 🔔','',async()=>{const t=await topic(me);open_('ntfy','إشعارات والتطبيق مقفول');
   panel.append(el('p','1. نزّل تطبيق ntfy من المتجر\n2. دوس + والصق الكود ده','white-space:pre-line;margin:10px'),el('p',t,'direction:ltr;user-select:all;word-break:break-all;margin:10px'),
   el('button','انسخ الكود','',()=>navigator.clipboard.writeText(t)))}));
 try{const a=JSON.parse(store.get('auto'));if(a&&a.d===new Date().toDateString()){autoBits=unb(a.b);$('name').value=a.me;$('db').value=a.db;
   if(store.get('pin'))lock.style.display='flex';$('go').click()}}catch{}
+let seenId='';
+function myRead(){if(!document.hidden&&lock.style.display==='none'){const l=$('log').querySelectorAll('.m:not(.me)');if(l.length)seenId=l[l.length-1].id.slice(1)}return seenId}
+const peerRead=()=>store.get('read'+url);
+function ticks(){const r=peerRead();for(const d of $('log').querySelectorAll('.m.me')){let t=d.querySelector('.tk');
+  if(!t){t=el('span','✓✓');t.className='tk';(d.querySelector('small:last-of-type')||d).append(t)}
+  t.classList.toggle('read',!!r&&d.id.slice(1)<=r)}}
+let soon;new MutationObserver(()=>{ticks();clearTimeout(soon);soon=setTimeout(presence,800)}).observe($('log'),{childList:true});
+setInterval(presence,8000);
+const css=document.createElement('style');css.textContent=`
+.tk{display:inline-block;margin-inline-start:6px;padding:0 5px;border-radius:9px;font-weight:700;letter-spacing:-3px;direction:ltr;color:#fff9;transition:.35s}
+.tk.read{background:#fff;color:#0a84ff}
+.bar{flex:none;display:flex;justify-content:space-around;padding:6px;border-radius:30px;border:1px solid #ffffff55;background:linear-gradient(135deg,#ffffff38,#ffffff0d 50%,#ffffff24);box-shadow:inset 0 1px 1px #ffffffaa,inset 0 -6px 14px #ffffff1a,0 10px 28px #0005;-webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%)}
+.bar button{flex:1;background:none;padding:4px 0;border-radius:22px;font-size:22px;line-height:1.3;font-weight:400}
+.bar button small{display:block;font-size:11px}
+.bar button:active{background:#ffffff40}
+button{transition:transform .35s cubic-bezier(.3,1.8,.5,1),background .25s}button:active{transform:scale(.9)}
+.m{animation:pop .4s cubic-bezier(.2,1.3,.4,1)}@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.92)}}`;
+document.head.append(css);
+bar2.className='bar';bar2.style.cssText='';
+for(const b of bar2.children){const p=b.textContent.split(' '),icon=p.pop(),label=p.join(' ');b.textContent=icon;b.setAttribute('aria-label',label);if(icon!=='🔔')b.append(el('small',label))}
+new MutationObserver(()=>{if(!panel.hidden)panel.animate([{transform:'translateY(100%)',borderRadius:'40px'},{transform:'none'}],{duration:450,easing:'cubic-bezier(.32,.72,0,1)'})}).observe(panel,{attributes:true,attributeFilter:['hidden']});
+$('chat').animate&&$('go').addEventListener('click',()=>setTimeout(()=>{if(!$('chat').hidden)$('chat').animate([{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:450,easing:'cubic-bezier(.32,.72,0,1)'})},900));
+ticks();
+css.textContent+=`
+.m{border-radius:24px;border:1px solid #ffffff4d;background:linear-gradient(135deg,#ffffff40,#ffffff14 45%,#ffffff2b);box-shadow:inset 0 1px 1px #ffffffaa,inset 0 -6px 14px #ffffff14,0 8px 22px #0004;-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);text-shadow:0 1px 2px #0006;border-end-end-radius:8px}
+.m.me{background:linear-gradient(135deg,#4fb0ffd9,#0a6cffa6 55%,#3d8bffc0);border-end-end-radius:24px;border-end-start-radius:8px}
+.tk{text-shadow:none}`;
