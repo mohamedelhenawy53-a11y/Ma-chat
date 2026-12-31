@@ -255,3 +255,27 @@ css.textContent+=`
 .wave{flex:1;display:flex;align-items:center;justify-content:space-between;height:32px;overflow:hidden}
 .wave i{width:3px;height:100%;border-radius:3px;background:#fff;animation:wv 1s ease-in-out infinite alternate}
 @keyframes wv{from{transform:scaleY(.15)}to{transform:scaleY(.9)}}@keyframes blink{50%{opacity:.2}}`;
+let playingNow;
+function voice(a){a.dataset.v=1;a.controls=false;a.hidden=true;
+  const box=el('div','');box.className='vp';const bars=el('div','');bars.className='bars';
+  for(let i=0;i<32;i++){const b=el('i','');b.style.height=25+Math.abs(Math.sin(i*1.7)*60)+'%';bars.append(b)}
+  const time=el('span','🎤');let total=0;
+  const fmt=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');
+  const btn=el('button','▶','',()=>{if(!a.paused){a.pause();return}playingNow&&playingNow.pause();playingNow=a;a.play().catch(()=>time.textContent='⚠️')});
+  let raf;const paint=()=>{const d=total||a.duration||1,k=a.currentTime/d;[...bars.children].forEach((b,i)=>b.classList.toggle('on',i<k*32));if(!a.paused){time.textContent=fmt(a.currentTime);raf=requestAnimationFrame(paint)}};
+  a.addEventListener('play',()=>{btn.textContent='❚❚';box.classList.add('live');paint()});
+  const stop=()=>{btn.textContent='▶';box.classList.remove('live');cancelAnimationFrame(raf);if(total)time.textContent=fmt(total)};
+  a.addEventListener('pause',stop);a.addEventListener('ended',()=>{a.currentTime=0;stop();paint()});
+  box.append(btn,bars,time);a.before(box);
+  (async()=>{try{const buf=await(await fetch(a.src)).arrayBuffer(),cx=new OfflineAudioContext(1,1,44100),au=await cx.decodeAudioData(buf),x=au.getChannelData(0),step=x.length/32|0;
+    total=au.duration;time.textContent=fmt(total);const p=[...Array(32)].map((_,i)=>{let s=0;for(let j=i*step;j<(i+1)*step;j+=20)s=Math.max(s,Math.abs(x[j]));return s}),mx=Math.max(...p,.01);
+    [...bars.children].forEach((b,i)=>b.style.height=Math.max(12,p[i]/mx*100)+'%')}catch{}})()}
+const voices=()=>$('log').querySelectorAll('audio:not([data-v])').forEach(voice);
+new MutationObserver(voices).observe($('log'),{childList:true});voices();
+css.textContent+=`
+.vp{display:flex;align-items:center;gap:8px;direction:ltr;width:240px;max-width:100%;padding:6px 10px 6px 6px;border-radius:30px;border:1px solid #ffffff4d;background:linear-gradient(135deg,#ffffff33,#ffffff0d 50%,#ffffff24);box-shadow:inset 0 1px 1px #ffffffaa,0 4px 14px #0003}
+.vp button{width:38px;height:38px;flex:none;padding:0;border-radius:50%;background:#fff;color:#0a6cff;font-size:14px}
+.vp span{font-size:12px;min-width:30px}
+.bars{flex:1;display:flex;align-items:center;justify-content:space-between;height:30px}
+.bars i{width:3px;border-radius:3px;background:#ffffff66;transition:background .2s,transform .2s}.bars i.on{background:#fff}
+.vp.live .bars i.on{transform:scaleY(1.15)}`;
